@@ -1,3 +1,4 @@
+-- claude-nvim: entry point exposing setup/start/stop/toggle/status.
 local M = {}
 
 function M.setup(opts)
@@ -13,12 +14,14 @@ function M.start()
   local panel = require('claude-nvim.panel')
   local info = ide.start()
   panel.open(info)
+  require('claude-nvim.watch').attach()
   M._state = info
   vim.notify(('claude-nvim: started on port %d'):format(info.port), vim.log.levels.INFO)
 end
 
 function M.stop()
   if not M._state then return end
+  pcall(function() require('claude-nvim.watch').detach() end)
   pcall(function() require('claude-nvim.panel').close() end)
   pcall(function() require('claude-nvim.ide').stop() end)
   M._state = nil

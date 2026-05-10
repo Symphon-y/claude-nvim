@@ -3,8 +3,9 @@
 -- Most "data" responses encode JSON inside the text field, matching the protocol.
 --
 -- Each tool also has an MCP inputSchema used by `tools/list`. Without these,
--- the CLI doesn't register the tool and won't route through us (e.g. it would
--- show its own inline edit-approval UI instead of calling openDiff).
+-- the CLI doesn't register the tool and won't route through us. We deliberately
+-- do NOT register an openDiff tool: edits flow through the CLI's own inline
+-- approval, and open buffers are kept in sync by claude-nvim.watch.
 
 local M = {}
 
@@ -43,19 +44,6 @@ local SCHEMAS = {
         makeFrontmost     = { type = 'boolean', description = 'Make this file the active tab.' },
       },
       required = { 'filePath' },
-    },
-  },
-  openDiff = {
-    description = 'Display a diff in the editor and BLOCK until the user accepts (FILE_SAVED) or rejects (DIFF_REJECTED).',
-    inputSchema = {
-      type = 'object',
-      properties = {
-        old_file_path     = { type = 'string', description = 'Path to the original file on disk.' },
-        new_file_path     = { type = 'string', description = 'Path the new content will be written to on accept.' },
-        new_file_contents = { type = 'string', description = 'Proposed file contents.' },
-        tab_name          = { type = 'string', description = 'Optional label for the diff tab.' },
-      },
-      required = { 'old_file_path', 'new_file_path', 'new_file_contents' },
     },
   },
   getCurrentSelection = {
@@ -104,10 +92,6 @@ local SCHEMAS = {
       properties = { tab_name = { type = 'string' } },
       required = { 'tab_name' },
     },
-  },
-  closeAllDiffTabs = {
-    description = 'Close all open diff tabs. Returns CLOSED_<N>_DIFF_TABS.',
-    inputSchema = { type = 'object', properties = vim.empty_dict() },
   },
 }
 
@@ -251,31 +235,6 @@ function M.close_tab(args)
     if buf > 0 then pcall(vim.api.nvim_buf_delete, buf, { force = false }) end
   end)
   return text('TAB_CLOSED')
-end
-
-function M.closeAllDiffTabs(_args)
-  local diff = require('claude-nvim.diff')
-  local count = diff.close_all()
-  return text(('CLOSED_%d_DIFF_TABS'):format(count))
-end
-
--- openDiff is BLOCKING — Claude awaits a single response (FILE_SAVED or DIFF_REJECTED).
--- Async on our side: the user's accept/reject keymap triggers ctx.respond(...).
--- If Claude cancels (e.g. user picks "No" at the CLI confirmation), the
--- protocol layer fires our on_cancel which tears the diff down.
-function M.openDiff(args, ctx)
-  local diff = require('claude-nvim.diff')
-  diff.open({
-    old_file_path = args.old_file_path,
-    new_file_path = args.new_file_path,
-    new_file_contents = args.new_file_contents,
-    tab_name = args.tab_name or 'Proposed changes',
-    on_decision = function(decision)
-      ctx.respond({ content = { { type = 'text', text = decision } } })
-    end,
-  })
-  ctx.on_cancel(function() diff.close_all() end)
-  return nil  -- async; diff UI calls ctx.respond when user decides
 end
 
 -- ---------- Listing ----------
