@@ -21,6 +21,11 @@ What this means for you:
 - Keep config snippets in Lua (kickstart.nvim base, lazy.nvim plugin manager). Don't suggest vimscript unless the user asks.
 ]],
   log_level = vim.log.levels.INFO,
+  file_tree = {
+    enabled = true,
+    debounce_ms = 150,
+    refresh_callbacks = {},
+  },
 }
 
 M.values = vim.deepcopy(M.defaults)
