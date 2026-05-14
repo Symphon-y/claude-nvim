@@ -29,7 +29,7 @@ Using [lazy.nvim](https://github.com/folke/lazy.nvim):
 
 ```lua
 {
-  'travis-r-redden/claude-nvim',
+  'Symphon-y/claude-nvim',
   opts = {},
 }
 ```
@@ -38,7 +38,7 @@ Using [packer.nvim](https://github.com/wbthomason/packer.nvim):
 
 ```lua
 use {
-  'travis-r-redden/claude-nvim',
+  'Symphon-y/claude-nvim',
   config = function()
     require('claude-nvim').setup()
   end,
